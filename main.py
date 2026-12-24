@@ -1,8 +1,5 @@
 import asyncio
 import logging
-import os
-import threading
-from flask import Flask
 from telegram import ReactionTypeEmoji, Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
@@ -11,37 +8,24 @@ logging.basicConfig(
     level=logging.INFO,
 )
 
-app_flask = Flask(__name__)
-
-
-@app_flask.route("/")
-def home():
-    return "Bot is active"
-
-
-def run_server():
-    port = int(os.environ.get("PORT", 10000))
-    app_flask.run(host="0.0.0.0", port=port)
-
-
+# ربط كل توكن بالإيموجي والتأخير الزمني الخاص به
 BOTS_CONFIG = [
-    ("913402976:AAEtkBbdXLxipfkUxxteUmu_29i_l20bGAs", "💘", 0),
-    ("1325952496:AAEZ7GBEFzKFjmzDLPwiWroI_olGiNZfjyI", "❤️", 1),
-    ("1260350398:AAHrrLwgPVino1KZVxgB7OnYRJ6zai_0Jt8", "⚡", 2),
-    ("1062206114:AAGS2WP5jLtw22oxg4a2UDKoTABdkeeoZrW", "❤️", 3),
-    ("1309152713:AAEqMooYXd-_H4UWO2A8bl8zS1i2MCGFL3U", "❤️", 4),
-    ("1016199151:AAFKFCJIP5VEgliSDsKswxKCXtMR8dSiYmHM", "⚡", 5),
+    ("913402976:AAEtkbBdXLxipfkUxXtEUmu_29i_l2ObGAs", "❤️", 0),
+    ("1325952496:AAEZ7GBEfzKFjmZDLpWiWRoI_olGiNZfjYI", "💘", 1),
+    ("1309152713:AAEqMooYXd-_H4UWO2A8bl8zS1i2MCGFL3U", "💘", 2),
+    ("1062206114:AAGS2WP5jLtw22oxg4a2UDKoTABdkeeoZRw", "❤️", 3),
+    ("1309152713:AAHaj7wwk1IFC1xkNMc7tWEoxM6wCo0YIxQ", "💘", 4),
+    ("1016199151:AAFkFCJIP5vEGlISdKswxKCXtMR8dSiYmHM", "⚡", 5),
 ]
 
 
 def make_reaction_handler(emoji: str, delay_seconds: int):
     async def react_to_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         message = update.effective_message
-        if not message or not emoji:
-            return
-        if message.from_user and message.from_user.is_bot:
+        if not message or (message.from_user and message.from_user.is_bot):
             return
 
+        # إضافة تأخير تصاعدي لكل بوت
         if delay_seconds > 0:
             await asyncio.sleep(delay_seconds)
 
@@ -52,29 +36,21 @@ def make_reaction_handler(emoji: str, delay_seconds: int):
                 reaction=[ReactionTypeEmoji(emoji=emoji)],
             )
         except Exception as exc:
-            logging.warning("Reaction failed (%s): %s", emoji, exc)
+            logging.warning("فشل التفاعل بالإيموجي %s: %s", emoji, exc)
 
     return react_to_message
 
 
 async def run_bot(token: str, emoji: str, delay_seconds: int) -> None:
-    if not token or not emoji:
-        return
-
     app = Application.builder().token(token).build()
-    handler = make_reaction_handler(emoji, delay_seconds)
-
-    # رسائل المجموعات والخاص
-    app.add_handler(MessageHandler(filters.ALL & ~filters.COMMAND, handler))
-    # منشورات القنوات
-    app.add_handler(MessageHandler(filters.ChatType.CHANNEL & ~filters.COMMAND, handler))
+    app.add_handler(
+        MessageHandler(filters.ALL & ~filters.COMMAND, make_reaction_handler(emoji, delay_seconds))
+    )
 
     async with app:
         await app.start()
-        await app.updater.start_polling(
-            drop_pending_updates=True,
-            allowed_updates=Update.ALL_TYPES,
-        )
+        await app.updater.start_polling(drop_pending_updates=True)
+        logging.info("البوت بالإيموجي %s يعمل الآن (تأخير: %ds)", emoji, delay_seconds)
         try:
             await asyncio.Event().wait()
         finally:
@@ -82,14 +58,13 @@ async def run_bot(token: str, emoji: str, delay_seconds: int) -> None:
             await app.stop()
 
 
-async def main():
-    threading.Thread(target=run_server, daemon=True).start()
-
+async def main() -> None:
     tasks = [
-        run_bot(token, emoji, delay)
+        asyncio.create_task(run_bot(token, emoji, delay))
         for token, emoji, delay in BOTS_CONFIG
+        if token and not token.startswith("TOKEN_")
     ]
-    await asyncio.gather(*tasks)
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 if __name__ == "__main__":
