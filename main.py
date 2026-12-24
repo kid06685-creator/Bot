@@ -25,11 +25,11 @@ def run_server():
 
 
 BOTS_CONFIG = [
-    ("913402976:AAEtkBbdXLxipfkUxxteUmu_29i_l20bGAs", "👍", 0),
+    ("913402976:AAEtkBbdXLxipfkUxxteUmu_29i_l20bGAs", "💘", 0),
     ("1325952496:AAEZ7GBEFzKFjmzDLPwiWroI_olGiNZfjyI", "❤️", 1),
-    ("1260350398:AAHrrLwgPVino1KZVxgB7OnYRJ6zai_0Jt8", "🔥", 2),
-    ("1062206114:AAGS2WP5jLtw22oxg4a2UDKoTABdkeeoZrW", "👏", 3),
-    ("1309152713:AAHAj7wwk1IFC1xkNmc7TwEoxM6wCo0YiXQ", "😍", 4),
+    ("1260350398:AAHrrLwgPVino1KZVxgB7OnYRJ6zai_0Jt8", "⚡", 2),
+    ("1062206114:AAGS2WP5jLtw22oxg4a2UDKoTABdkeeoZrW", "❤️", 3),
+    ("1309152713:AAEqMooYXd-_H4UWO2A8bl8zS1i2MCGFL3U", "❤️", 4),
     ("1016199151:AAFKFCJIP5VEgliSDsKswxKCXtMR8dSiYmHM", "⚡", 5),
 ]
 
