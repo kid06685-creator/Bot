@@ -1,5 +1,8 @@
 import asyncio
 import logging
+import os
+import threading
+from flask import Flask
 from telegram import ReactionTypeEmoji, Update
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
@@ -18,6 +21,18 @@ BOTS_CONFIG = [
     ("1016199151:AAFkFCJIP5vEGlISdKswxKCXtMR8dSiYmHM", "⚡", 5),
 ]
 
+web_app = Flask(__name__)
+
+
+@web_app.get("/")
+def health_check():
+    return "OK", 200
+
+
+def start_health_server() -> None:
+    port = int(os.getenv("PORT", "10000"))
+    web_app.run(host="0.0.0.0", port=port, use_reloader=False, threaded=True)
+
 
 def make_reaction_handler(emoji: str, delay_seconds: int):
     async def react_to_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -25,7 +40,6 @@ def make_reaction_handler(emoji: str, delay_seconds: int):
         if not message or (message.from_user and message.from_user.is_bot):
             return
 
-        # إضافة تأخير تصاعدي لكل بوت
         if delay_seconds > 0:
             await asyncio.sleep(delay_seconds)
 
@@ -59,13 +73,23 @@ async def run_bot(token: str, emoji: str, delay_seconds: int) -> None:
 
 
 async def main() -> None:
-    tasks = [
-        asyncio.create_task(run_bot(token, emoji, delay))
-        for token, emoji, delay in BOTS_CONFIG
-        if token and not token.startswith("TOKEN_")
-    ]
+    seen_bot_ids = set()
+    tasks = []
+
+    for token, emoji, delay in BOTS_CONFIG:
+        token = token.strip()
+        if not token or token.startswith("TOKEN_"):
+            continue
+        bot_id = token.split(":", 1)[0]
+        if bot_id in seen_bot_ids:
+            logging.warning("تم تجاوز توكن مكرر لنفس البوت (id=%s) لتفادي Conflict", bot_id)
+            continue
+        seen_bot_ids.add(bot_id)
+        tasks.append(asyncio.create_task(run_bot(token, emoji, delay)))
+
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
 if __name__ == "__main__":
+    threading.Thread(target=start_health_server, daemon=True).start()
     asyncio.run(main())
